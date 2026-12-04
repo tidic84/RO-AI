@@ -1,0 +1,15 @@
+.fleet { display: flex; flex-direction: column; gap: 16px; }
+.node__title { display: inline-flex; align-items: center; gap: 8px; }
+.node__kv { font-size: 12.5px; row-gap: 8px; margin-bottom: 14px; }
+.node__runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.acc__table td { vertical-align: top; }
+.acc__table tr.is-off td { opacity: .55; }
+.acc__name { font-weight: 500; color: var(--text); }
+.acc__slug, .acc__sub { font-size: 11.5px; margin-top: 2px; }
+.acc__actions .btn { margin-left: 6px; }
+.code--sm .code__text { padding: 4px 8px; font-size: 11.5px; }
+.code--sm .btn { padding: 0 8px; }
+.warn-text { color: var(--warn); }
+.fleet-howto { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.fleet-form { display: flex; flex-direction: column; gap: 12px; }
+.fleet-form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

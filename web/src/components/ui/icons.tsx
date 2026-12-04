@@ -26,6 +26,8 @@ export const IconTrash = I(<><path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.7 9h6.6l.7
 export const IconEdit = I(<><path d="M2.5 13.5l.7-3L10.5 3.2l2.3 2.3L5.5 12.8z" /></>);
 
 export const IconStop = I(<><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" stroke="none" /></>);
+export const IconRooms = I(<><path d="M2.5 2.5h11v11h-11z" /><path d="M2.5 7.5h5v6M7.5 2.5v3M10.5 7.5h3" /></>);
+export const IconMachines = I(<><rect x="2" y="3" width="12" height="7.5" rx="1" /><path d="M5.5 13.5h5M8 10.5v3" /></>);
 export const IconStats = I(<><path d="M2.5 13.5h11M4.5 13.5V8M8 13.5V3.5M11.5 13.5V6" /></>);
 
 export const IconSettings = I(<><circle cx="8" cy="8" r="2.2" /><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4" /></>);

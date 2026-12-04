@@ -21,3 +21,9 @@ code { background: var(--ink-800); padding: 1px 4px; border-radius: 2px; font-si
   .agedit { grid-template-columns: minmax(0, 1fr) 270px; }
   .form-grid { grid-template-columns: 1fr; }
 }
+.acc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.acc-pick__node { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px 8px; margin: 0; }
+.acc-pick__node legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 0 4px; color: var(--text); }
+.acc-pick__row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; cursor: pointer; }
+.acc-pick__row input:disabled + span { opacity: .8; }
+.acc-pick .field__err { grid-column: 1 / -1; }

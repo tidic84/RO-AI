@@ -56,3 +56,7 @@
 .md a { text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 1100px) { .chat { grid-template-columns: 230px minmax(0, 1fr); gap: 12px; } }
+.composer__account { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 6px; }
+.composer__account .select { width: auto; min-width: 220px; padding-top: 3px; padding-bottom: 3px; font-size: 12px; }
+.relay__actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.relay__actions .select { width: auto; min-width: 160px; padding-top: 3px; padding-bottom: 3px; font-size: 12px; }

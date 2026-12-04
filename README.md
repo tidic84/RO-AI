@@ -49,6 +49,15 @@ L'ambition est de transformer des assistants indépendants en une infrastructure
 
 <!-- Future capture: Control Center (docs/images/control-center.png) -->
 
+### Plusieurs PC, plusieurs comptes Claude
+
+- **Machines** : le serveur et vos PC (Windows, Linux, macOS) reliés par `node/roai_node.py` (connexion sortante, aucun port ouvert). On voit où tourne Claude, avec quel compte.
+- **Comptes Claude multiples** : un dossier de configuration par compte (`CLAUDE_CONFIG_DIR`), priorités, exécutions simultanées par compte.
+- **Comptes par agent et relais** : chaque agent n'utilise que les comptes qui lui sont autorisés ; quand un compte atteint sa limite, RO·AI propose un relais vers un autre compte autorisé (à accepter), en reprenant la session.
+- **Pièces & projets** : des pièces regroupent des projets (un dossier sur une machine) ; « Nouvelle conversation » lance Claude dans ce dossier.
+
+Voir [docs/FLEET.md](docs/FLEET.md).
+
 ### Virtual Office
 
 Un siège d'entreprise interactif en pixel art représente l'activité des agents : départements, postes de travail, salles de repos, salle serveur et déplacements sur deux étages.

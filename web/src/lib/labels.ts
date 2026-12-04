@@ -19,7 +19,7 @@ export const ERROR_CLASS_HINT: Record<ErrorClass, string> = {
   transient: 'Erreur réseau ou service momentanément indisponible, même après nouvelles tentatives.',
   failed: "L'exécution s'est terminée en erreur.",
 };
-export const TRIGGER_LABEL: Record<string, string> = { manual: 'Manuel', schedule: 'Planifié', api: 'API', reply: 'Réponse' };
+export const TRIGGER_LABEL: Record<string, string> = { manual: 'Manuel', schedule: 'Planifié', api: 'API', reply: 'Réponse', handoff: 'Relais de compte' };
 export const PROVIDER_LABEL: Record<ProviderId, string> = { claude: 'Claude', codex: 'Codex' };
 export const TOOL_KIND_LABEL: Record<ToolKind, string> = {
   read: 'Lecture', write: 'Écriture', exec: 'Exécution', web: 'Web', mcp: 'MCP', other: 'Autre',

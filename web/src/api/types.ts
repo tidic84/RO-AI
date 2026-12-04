@@ -18,6 +18,8 @@ export interface AgentConfig {
   sandbox?: 'read-only' | 'workspace-write'; max_runtime_s?: number; require_approval?: boolean; web_search?: boolean; reasoning_effort?: ReasoningEffort; discord_report?: boolean; discord_brief?: boolean; discord_style?: 'embed' | 'text' | 'both'; discord_public?: boolean; network_domains?: string[]; unrestricted?: boolean; autonomous?: boolean; mcp_servers?: McpServer[];
   /** Claude : mode léger et fichier mémoire du dossier de l'agent joint aux consignes. */
   lean?: boolean; memory_file?: string;
+  /** Claude : compte préféré et comptes autorisés (absent = tous). */
+  account_id?: string | null; allowed_accounts?: string[] | null;
   /** Conscience d'équipe (contexte ajouté à la mission à chaque exécution). */
   team_context?: boolean;
   recall_previous?: boolean;
@@ -40,7 +42,7 @@ export interface Agent extends AgentInput {
 }
 export interface Run {
   id: string; agent_id: string; agent_name: string; provider: ProviderId; status: RunStatus;
-  trigger: 'manual' | 'schedule' | 'api' | 'reply'; prompt: string; session_id: string | null;
+  trigger: 'manual' | 'schedule' | 'api' | 'reply' | 'handoff'; prompt: string; session_id: string | null;
   created_at: string; started_at: string | null; finished_at: string | null; duration_ms: number | null;
   error_class: ErrorClass | null; error_message: string | null; num_turns: number | null;
   cost_usd_estimate: number | null; usage: { input_tokens: number; output_tokens: number } | null;
@@ -49,7 +51,31 @@ export interface Run {
   parent_run_id?: string | null; conversation_id?: string | null;
   /** Modèle réellement utilisé, rapporté par le client (absent pour les exécutions antérieures). */
   model?: string | null;
+  /** Flotte : machine d'exécution, compte Claude utilisé (et demandé), projet, exécution relayée. */
+  node_id?: string | null; node_name?: string | null; account_id?: string | null; account_label?: string | null; account_pref?: string | null; project_id?: string | null; handoff_from?: string | null;
 }
+export interface FleetRunRef { id: string; agent_id: string; agent_name: string | null; account_id: string | null; project_id: string | null; started_at: string | null }
+export interface FleetNode {
+  id: string; name: string; kind: 'local' | 'remote'; token_hint: string | null; hostname: string | null; platform: string | null;
+  client_version: string | null; claude_version: string | null; sandbox: boolean; full_access: boolean; max_parallel: number; enabled: boolean;
+  last_seen: string | null; created_at: string; online: boolean; running: FleetRunRef[]; queued: number;
+  info: { cpu_percent?: number; mem_percent?: number; roots?: string[]; os?: string; full_access_ok?: boolean };
+}
+export type AuthState = 'logged_in' | 'logged_out' | 'unknown';
+export interface FleetAccount {
+  id: string; node_id: string; node_name: string | null; provider: 'claude'; slug: string; label: string; priority: number; max_parallel: number;
+  enabled: boolean; auth_state: AuthState; auth_detail: string | null; plan: string | null; limited_until: string | null; limit_window: string | null;
+  limited: boolean; last_error: string | null; last_used_at: string | null; checked_at: string | null; running: number; login_command: string;
+}
+export interface Fleet { nodes: FleetNode[]; accounts: FleetAccount[] }
+export interface AccountInput { node_id: string; slug: string; label: string; priority?: number; max_parallel?: number; enabled?: boolean }
+export type RoomColor = 'blue' | 'green' | 'amber' | 'red' | 'violet' | 'slate';
+export interface Project {
+  id: string; room_id: string; name: string; description: string; node_id: string; path: string; agent_id: string | null; account_id: string | null;
+  created_at: string; node_name: string | null; node_online: boolean; agent_name: string | null; active_runs: number; last_activity: string | null;
+}
+export interface ProjectInput { room_id: string; name: string; description?: string; node_id: string; path: string; agent_id?: string | null; account_id?: string | null }
+export interface Room { id: string; name: string; color: RoomColor; position: number; created_at: string; projects: Project[] }
 export interface ScheduleInput { agent_id: string; name: string; cron: string; timezone?: string; prompt?: string; enabled?: boolean }
 export interface Schedule extends ScheduleInput {
   id: string; timezone: string; prompt: string; enabled: boolean;

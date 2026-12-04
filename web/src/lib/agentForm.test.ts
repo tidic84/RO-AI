@@ -144,3 +144,19 @@ test('mode léger et fichier mémoire (Claude) : conservés à l’enregistremen
   assert.ok(validateForm({ ...lean, memory_file: '../secret' }).memory_file);
   assert.equal(formToInput({ ...lean, provider: 'codex' }).config?.lean, undefined);
 });
+
+test('comptes Claude : tous par défaut, liste et compte préféré conservés', () => {
+  assert.equal(formToInput(valid()).config?.allowed_accounts, undefined);          // tous les comptes
+  const f = { ...valid(), allowed_accounts: ['acc_a', 'acc_b'], account_id: 'acc_b' };
+  const c = formToInput(f).config!;
+  assert.deepEqual(c.allowed_accounts, ['acc_a', 'acc_b']);
+  assert.equal(c.account_id, 'acc_b');
+  // compte préféré hors de la liste : ignoré
+  assert.equal(formToInput({ ...f, account_id: 'acc_z' }).config?.account_id, undefined);
+  // aller-retour
+  const back = agentToForm({ ...({} as Agent), name: 'x', provider: 'claude', config: c } as Agent);
+  assert.deepEqual(back.allowed_accounts, ['acc_a', 'acc_b']);
+  assert.equal(back.account_id, 'acc_b');
+  // Codex : pas de comptes Claude
+  assert.equal(formToInput({ ...f, provider: 'codex' }).config?.allowed_accounts, undefined);
+});

@@ -29,7 +29,9 @@ export function buildRunLog(events: readonly RoEvent[]): LogEntry[] {
       case 'run.awaiting_approval': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'En attente d’approbation', detail: '' }); break;
       case 'run.approved': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'Approuvée', detail: '' }); break;
       case 'run.rejected': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'Rejetée', detail: '' }); break;
-      case 'run.started': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'Démarrage', detail: [s(p, 'provider'), s(p, 'model')].filter(Boolean).join(' · ') }); break;
+      case 'run.started': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'Démarrage', detail: [s(p, 'provider'), s(p, 'model'), s(p, 'node_name'), s(p, 'account_label')].filter(Boolean).join(' · ') }); break;
+      case 'run.handoff': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'Relais vers un autre compte', detail: [s(p, 'from_account'), s(p, 'reason')].filter(Boolean).join(' · ') }); break;
+      case 'run.waiting': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'En attente', detail: s(p, 'reason') }); break;
       case 'run.model': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'Modèle', detail: s(p, 'model') }); break;
       case 'run.session': entries.push({ kind: 'lifecycle', ...base, type: e.type, text: 'Session ouverte', detail: s(p, 'session_id') }); break;
       case 'run.message': entries.push({ kind: 'message', ...base, text: s(p, 'text') }); break;

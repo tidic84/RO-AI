@@ -28,14 +28,16 @@ from .discord_service import DiscordService
 from .discord_settings import AgentWebhookIn, DiscordSettingsIn, DiscordTestIn
 from .events import EventJournal
 from .executor import Executor
+from .fleet import Fleet
+from .fleet_api import register_fleet
 from .office_boards import planning as office_planning
-from .models import AgentIn, AgentRunIn, ControlStopIn, InboxSourceIn, RunIn, RunReplyIn, ScheduleIn
+from .models import ApproveIn, AgentIn, AgentRunIn, ControlStopIn, InboxSourceIn, RunIn, RunReplyIn, ScheduleIn
 from .profile_api import register_profiles
 from .providers.catalog import codex_models
 from .providers.codex import latest_rollout_limits
 from .providers.status import ProviderStatus
 from .scheduler import Scheduler, next_run, validate_cron
-from .worker import ADAPTERS, PausedError, Worker, agent_dict, conversation_kind
+from .worker import ADAPTERS, PausedError, Worker, agent_dict, allowed_accounts, conversation_kind
 
 STARTED = time.time()
 DEPT_PRESETS = ["Veille", "Infrastructure", "Développement", "Documentation", "Direction"]
@@ -52,13 +54,17 @@ def run_out(r, agent_name: str | None = None) -> dict:
         a = APP_DB().one("SELECT name FROM agents WHERE id=?", (d["agent_id"],))
         agent_name = a["name"] if a else "(supprimé)"
     usage = {"input_tokens": d["input_tokens"], "output_tokens": d["output_tokens"]} if d.get("input_tokens") is not None else None
+    n = APP_DB().one("SELECT name FROM nodes WHERE id=?", (d["node_id"],)) if d.get("node_id") else None
+    acc = APP_DB().one("SELECT label FROM accounts WHERE id=?", (d["account_id"],)) if d.get("account_id") else None
     return {"id": d["id"], "agent_id": d["agent_id"], "agent_name": agent_name, "provider": d["provider"], "status": d["status"],
             "trigger": d["trigger"], "prompt": d["prompt"], "session_id": d["session_id"], "created_at": d["created_at"],
             "started_at": d["started_at"], "finished_at": d["finished_at"], "duration_ms": d["duration_ms"],
             "error_class": d["error_class"], "error_message": d["error_message"], "num_turns": d["num_turns"],
             "cost_usd_estimate": d["cost_usd_estimate"], "usage": usage, "result_text": d["result_text"], "schedule_id": d["schedule_id"],
             "parent_run_id": d.get("parent_run_id"), "conversation_id": d.get("conversation_id"),
-            "model": d.get("model")}
+            "model": d.get("model"), "node_id": d.get("node_id"), "account_id": d.get("account_id"),
+            "account_pref": d.get("account_pref"), "project_id": d.get("project_id"), "handoff_from": d.get("handoff_from"),
+            "node_name": n["name"] if n else None, "account_label": acc["label"] if acc else None}
 
 
 _db_ref: dict[str, Database] = {}
@@ -117,7 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     journal = EventJournal(db, s.domain)
     status = ProviderStatus(s, db, lambda pid, st: journal.emit("provider.auth", payload={"provider": pid, "state": st}))
     executor = Executor(s)
-    worker = Worker(s, db, journal, executor, status)
+    fleet = Fleet(s, db, journal)
+    worker = Worker(s, db, journal, executor, status, fleet)
     scheduler = Scheduler(db, journal, worker)
     discord_svc = DiscordService(s, db, journal, worker, status, scheduler)
     _hooks_ref["hooks"] = discord_svc.agent_hooks
@@ -129,6 +136,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await asyncio.sleep(300)
             try:
                 await status.all(max_age_s=0)
+                await fleet.probe_all_local()
                 n += 1
                 if n % 12 == 0:
                     journal.prune(s.event_retention_days)
@@ -159,6 +167,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await status.refresh(pid)
             except Exception:  # noqa: BLE001
                 pass
+        try:
+            await fleet.probe_all_local()
+        except Exception:  # noqa: BLE001
+            pass
         journal.emit("system.notice", payload={"level": "info" if executor.mode == "systemd" else "warn",
                                                "message": f"Noyau démarré v{__version__}. Exécution : {executor.mode} ({executor.detail})"})
         if worker.is_paused():
@@ -182,6 +194,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     backups = app.state.backups = Backups(s, db, journal)
     library = app.state.library = Library(db, s.data_dir.parent / "library", journal)
     register_profiles(app, s, db, journal, executor, worker, status)
+    app.state.fleet = fleet
+    register_fleet(app, s, db, journal, worker, fleet, run_out)
 
     # --- santé et système -----------------------------------------------------
     @app.get("/api/health")
@@ -254,6 +268,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def _check_domain(a: AgentIn) -> str:
         return a.domain or s.domain  # simple étiquette pro/perso : les deux partagent les mêmes comptes fournisseurs
+
+    def _check_account(ag, account_id: str, node_id: str | None) -> None:
+        """Un compte choisi doit exister sur la machine de l'exécution et être autorisé pour l'agent."""
+        acc = db.one("SELECT node_id FROM accounts WHERE id=?", (account_id,))
+        if not acc or acc["node_id"] != (node_id or "node_local"):
+            raise HTTPException(422, "ce compte n'est pas déclaré sur la machine de cette exécution")
+        allowed = allowed_accounts(agent_dict(ag) if not isinstance(ag, dict) else ag)
+        if allowed is not None and account_id not in allowed:
+            raise HTTPException(422, "ce compte n'est pas autorisé pour cet agent")
 
     @app.get("/api/agents")
     def agents_list():
@@ -339,7 +362,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         prompt = (body.prompt if body and body.prompt else None) or ag["default_prompt"]
         if not prompt:
             raise HTTPException(422, "aucun prompt fourni et l'agent n'a pas de prompt par défaut")
-        return run_out(worker.create_run(ag, prompt, "manual", notify_target="chat" if body and body.via == "chat" else None), ag["name"])
+        pref = None
+        if body and body.account_id:
+            _check_account(ag, body.account_id, "node_local")
+            pref = body.account_id
+        return run_out(worker.create_run(ag, prompt, "manual", notify_target="chat" if body and body.via == "chat" else None,
+                                         account_pref=pref), ag["name"])
 
     # --- exécutions -----------------------------------------------------------
     @app.get("/api/runs")
@@ -392,7 +420,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not parent["session_id"]:
             raise HTTPException(409, "cette exécution n'a pas de session à reprendre : démarrez une nouvelle conversation")
         db.execute("UPDATE runs SET conversation_id=? WHERE id=? AND conversation_id IS NULL", (conv, parent["id"]))
-        run = worker.create_run(ag, body.prompt, "reply", parent_run_id=parent["id"], conversation_id=conv)
+        # même machine et même projet ; compte choisi, sinon celui de la réponse précédente (la session y est déjà)
+        pref = parent["account_id"] or parent["account_pref"]
+        if body.account_id:
+            _check_account(ag, body.account_id, parent["node_id"])
+            pref = body.account_id
+        run = worker.create_run(ag, body.prompt, "reply", parent_run_id=parent["id"], conversation_id=conv,
+                                node_id=parent["node_id"], project_id=parent["project_id"], account_pref=pref)
         return run_out(run, ag["name"])
 
     @app.get("/api/conversations/{cid}")
@@ -413,9 +447,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return run_out(_get_run(rid))
 
     @app.post("/api/runs/{rid}/approve")
-    def run_approve(rid: str):
-        _get_run(rid)
-        if not worker.approve(rid):
+    def run_approve(rid: str, body: ApproveIn | None = None):
+        r = _get_run(rid)
+        acc = body.account_id if body else None
+        if acc:
+            ag = db.one("SELECT * FROM agents WHERE id=?", (r["agent_id"],))
+            if not ag:
+                raise HTTPException(404, "agent introuvable")
+            _check_account(ag, acc, r["node_id"])
+        if not worker.approve(rid, acc):
             raise HTTPException(409, "cette exécution n'attend pas d'approbation")
         return run_out(_get_run(rid))
 

@@ -48,6 +48,8 @@ class AgentConfigIn(BaseModel):
     lean: bool | None = None  # Claude : mode léger (outils autorisés seuls, mission à la place des consignes système de Claude Code)
     memory_file: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")  # mode léger : fichier du dossier de l'agent joint aux consignes
     mcp_servers: list[McpServerIn] | None = Field(default=None, max_length=10)
+    account_id: str | None = Field(default=None, max_length=40)  # Claude : compte préféré (sinon choix automatique par priorité)
+    allowed_accounts: list[str] | None = Field(default=None, max_length=50)  # comptes Claude que l'agent peut utiliser (absent = tous)
 
     @field_validator("network_domains")
     @classmethod
@@ -112,14 +114,20 @@ class RunIn(BaseModel):
     prompt: str = Field(min_length=1, max_length=20000)
 
 
+class ApproveIn(BaseModel):
+    account_id: str | None = Field(default=None, max_length=40)  # relais : compte choisi pour continuer
+
+
 class RunReplyIn(BaseModel):
     prompt: str = Field(min_length=1, max_length=20000)
+    account_id: str | None = Field(default=None, max_length=40)  # compte Claude choisi pour cette réponse (sinon : celui de la précédente)
 
 
 class AgentRunIn(BaseModel):
     prompt: str | None = Field(default=None, max_length=20000)
     # origine : « chat » = premier message d'une conversation ouverte depuis la page Chat (salle de réunion du bureau)
     via: Literal["chat"] | None = None
+    account_id: str | None = Field(default=None, max_length=40)  # compte Claude du serveur choisi pour ce lancement
 
 
 class ScheduleIn(BaseModel):
@@ -138,3 +146,62 @@ class InboxSourceIn(BaseModel):
     auto_run: bool = True
     instructions: str = Field("", max_length=4000)
     enabled: bool = True
+
+
+# --- flotte : machines, comptes, pièces, projets (voir fleet.py) -------------------------------------------------
+ACC_SLUG = r"^[a-z0-9][a-z0-9-]{0,30}$"
+
+
+class NodeIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    enabled: bool = True
+    # accès complet : toute exécution sur cette machine part en mode libre (sans sandbox, sans approbation)
+    full_access: bool | None = None
+
+
+class AccountIn(BaseModel):
+    node_id: str = Field(min_length=1, max_length=40)
+    slug: str = Field(pattern=ACC_SLUG)
+    label: str = Field(min_length=1, max_length=60)
+    priority: int = Field(default=100, ge=0, le=1000)
+    max_parallel: int = Field(default=2, ge=1, le=8)
+    enabled: bool = True
+
+
+class AccountUpdateIn(BaseModel):
+    label: str = Field(min_length=1, max_length=60)
+    priority: int = Field(default=100, ge=0, le=1000)
+    max_parallel: int = Field(default=2, ge=1, le=8)
+    enabled: bool = True
+
+
+class RoomIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    color: Literal["blue", "green", "amber", "red", "violet", "slate"] = "blue"
+    position: int = Field(default=0, ge=0, le=10000)
+
+
+class ProjectIn(BaseModel):
+    room_id: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+    node_id: str = Field(min_length=1, max_length=40)
+    path: str = Field(min_length=1, max_length=400)
+    agent_id: str | None = Field(default=None, max_length=40)
+    account_id: str | None = Field(default=None, max_length=40)
+
+    @field_validator("path")
+    @classmethod
+    def _path(cls, v: str) -> str:
+        v = v.strip()
+        if "\x00" in v or ".." in re.split(r"[\\/]", v):
+            raise ValueError("chemin invalide")
+        if not (v.startswith("/") or v.startswith("~") or re.match(r"^[A-Za-z]:[\\/]", v)):
+            raise ValueError("chemin absolu attendu (ex. /home/moi/projet, C:\\Users\\moi\\projet ou ~/projet)")
+        return v
+
+
+class ProjectConversationIn(BaseModel):
+    prompt: str = Field(min_length=1, max_length=20000)
+    agent_id: str | None = Field(default=None, max_length=40)
+    account_id: str | None = Field(default=None, max_length=40)

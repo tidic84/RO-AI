@@ -1,4 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
+import { api } from '../api/client';
+import { useResource } from '../hooks/useResource';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Banner, Button, Empty, Led, LoadError, Skeleton } from '../components/ui/primitives';
 import { AgentBadges } from '../components/ui/domain';
@@ -20,7 +22,28 @@ export default function ChatPage() {
   const { agent, agentErr, liveAgent, list, listErr, convs, selected, thread, last } = ch;
   useDocumentTitle(agent ? `Parler avec ${agent.name}` : 'Conversation');
 
-  const submit = async () => { if (await ch.submit(draft)) setDraft(''); };
+  // compte Claude de la prochaine réponse : choix possible quand la machine de la conversation en a plusieurs
+  const fleet = useResource(() => api.fleet(), []);
+  const [accountId, setAccountId] = useState('');
+  const convNode = ch.last?.node_id ?? 'node_local';
+  const allowedIds = (liveAgent ?? agent)?.config?.allowed_accounts;
+  const nodeAccounts = (fleet.data?.accounts ?? []).filter((a) => a.node_id === convNode && a.enabled && (!allowedIds || allowedIds.includes(a.id)));
+  // relais proposé (un compte a atteint sa limite) : il attend l'accord du propriétaire et le choix du compte
+  const handoff = ch.last && ch.last.trigger === 'handoff' && ch.last.status === 'awaiting_approval' ? ch.last : null;
+  const failedRun = handoff ? thread.find((r) => r.id === handoff.handoff_from) : undefined;
+  const relayChoices = nodeAccounts.filter((a) => a.id !== failedRun?.account_id && !a.limited && a.auth_state !== 'logged_out');
+  const [relayAcc, setRelayAcc] = useState('');
+  const [relayBusy, setRelayBusy] = useState(false);
+  const relayPick = relayChoices.some((a) => a.id === relayAcc) ? relayAcc : relayChoices[0]?.id ?? '';
+  const acceptRelay = async () => {
+    if (!handoff) return;
+    setRelayBusy(true);
+    try { await api.approveRun(handoff.id, relayPick || null); ch.loadList(); }
+    catch (e) { window.alert(e instanceof Error ? e.message : String(e)); }
+    finally { setRelayBusy(false); }
+  };
+  const chosen = nodeAccounts.some((a) => a.id === accountId) ? accountId : '';
+  const submit = async () => { if (await ch.submit(draft, chosen || null)) setDraft(''); };
 
   if (agentErr) return <div className="page">{agentErr.status === 404 ? <div className="panel"><Empty title="Agent introuvable" actions={<Link to="/agents" className="btn">Retour aux agents</Link>}>Cet agent n’existe pas ou a été supprimé.</Empty></div> : <LoadError message={agentErr.msg} onRetry={ch.loadAgent} />}</div>;
   const tokens = thread.reduce((s, r) => s + runTokens(r), 0);
@@ -62,13 +85,37 @@ export default function ChatPage() {
         <section className="chat__main" aria-label="Fil de la conversation">
           <header className="chat__bar">
             {thread.length > 0 ? <span className="num">{thread.length} échange{thread.length > 1 ? 's' : ''} · {formatTokens(tokens)} tokens cumulés</span> : <span className="faint">Nouvelle conversation</span>}
+            {last?.node_name && <span className="faint" title="Machine et compte Claude de la dernière réponse"> · {last.node_name}{last.account_label ? ` · ${last.account_label}` : ''}</span>}
             {selected && last && <Link to={`/runs/${last.id}`} className="chat__rundetail">Détail de l’exécution</Link>}
           </header>
           {hint && <div className="chat__hint"><Banner tone="warn">{hint}</Banner></div>}
+          {handoff && (
+            <div className="chat__hint">
+              <Banner tone="warn" title="Relais de compte proposé" actions={<div className="relay__actions">
+                <select className="select" aria-label="Compte pour continuer" value={relayPick} onChange={(e) => setRelayAcc(e.target.value)}>
+                  {relayChoices.length === 0 && <option value="">Automatique</option>}
+                  {relayChoices.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                </select>
+                <Button size="sm" variant="primary" onClick={() => void acceptRelay()} busy={relayBusy}>Accepter le relais</Button>
+                <Button size="sm" onClick={() => void ch.reject(handoff.id)} disabled={relayBusy}>Refuser</Button>
+              </div>}>
+                {failedRun?.account_label ? <>Le compte « {failedRun.account_label} » </> : <>Le compte </>}a atteint sa limite{failedRun?.node_name ? ` sur ${failedRun.node_name}` : ''}. Continuer la conversation avec un autre compte autorisé pour cet agent ? La session reprend là où elle s’est arrêtée.
+              </Banner>
+            </div>
+          )}
           <ChatThread thread={thread} loading={ch.threadLoading && thread.length === 0} agent={agent} live={ch.live} busy={ch.busy} onApprove={(rid) => void ch.approve(rid)} onReject={(rid) => void ch.reject(rid)}
             onCancel={(rid) => void ch.cancel(rid)} onRetry={(r) => void ch.send(r.prompt, retryTarget(r))} retryDisabled={!ch.enabled || ch.paused || ch.sending} />
           <div className="composer">
             {ch.sendErr && <Banner tone="err">{ch.sendErr}</Banner>}
+            {ch.last && nodeAccounts.length > 1 && (
+              <div className="composer__account">
+                <label htmlFor="chat-account" className="faint">Compte Claude pour la réponse</label>
+                <select id="chat-account" className="select" value={chosen} onChange={(e) => setAccountId(e.target.value)}>
+                  <option value="">{ch.last.account_label ? `Même compte (${ch.last.account_label})` : 'Automatique'}</option>
+                  {nodeAccounts.map((a) => <option key={a.id} value={a.id}>{a.label}{a.limited ? ' — en limite' : a.auth_state === 'logged_out' ? ' — déconnecté' : ''}</option>)}
+                </select>
+              </div>
+            )}
             <div className="composer__row">
               <textarea className="textarea composer__input" rows={2} value={draft} aria-label="Votre message" placeholder="Écrivez à l’agent… (Entrée pour envoyer, Maj+Entrée pour un saut de ligne)" onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }} />

@@ -70,7 +70,43 @@ CREATE TABLE deliveries (
 CREATE INDEX deliveries_recent ON deliveries(received_at);
 CREATE INDEX deliveries_wait ON deliveries(agent_id, status)
 """
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]
+SCHEMA_V6 = """  -- flotte : machines, comptes fournisseurs, pièces et projets (voir fleet.py)
+CREATE TABLE nodes (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, kind TEXT NOT NULL DEFAULT 'remote', token_hash TEXT, token_hint TEXT,
+  hostname TEXT, platform TEXT, client_version TEXT, claude_version TEXT, sandbox INTEGER NOT NULL DEFAULT 0,
+  max_parallel INTEGER NOT NULL DEFAULT 2, info_json TEXT NOT NULL DEFAULT '{}', enabled INTEGER NOT NULL DEFAULT 1,
+  last_seen TEXT, created_at TEXT NOT NULL
+);
+CREATE TABLE accounts (
+  id TEXT PRIMARY KEY, node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE, provider TEXT NOT NULL DEFAULT 'claude',
+  slug TEXT NOT NULL, label TEXT NOT NULL, priority INTEGER NOT NULL DEFAULT 100, max_parallel INTEGER NOT NULL DEFAULT 2,
+  enabled INTEGER NOT NULL DEFAULT 1, auth_state TEXT NOT NULL DEFAULT 'unknown', auth_detail TEXT, plan TEXT,
+  limited_until TEXT, limit_window TEXT, last_error TEXT, last_used_at TEXT, checked_at TEXT, created_at TEXT NOT NULL,
+  UNIQUE(node_id, provider, slug)
+);
+CREATE TABLE rooms (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL DEFAULT 'blue', position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE projects (
+  id TEXT PRIMARY KEY, room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE, name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '', node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE, path TEXT NOT NULL,
+  agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL, account_id TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL
+);
+ALTER TABLE runs ADD COLUMN node_id TEXT;
+ALTER TABLE runs ADD COLUMN account_pref TEXT;
+ALTER TABLE runs ADD COLUMN account_id TEXT;
+ALTER TABLE runs ADD COLUMN project_id TEXT;
+ALTER TABLE runs ADD COLUMN handoff_from TEXT;
+CREATE INDEX runs_project ON runs(project_id, created_at);
+INSERT INTO nodes(id,name,kind,sandbox,created_at) VALUES('node_local','Serveur','local',1,strftime('%Y-%m-%dT%H:%M:%SZ','now'));
+INSERT INTO accounts(id,node_id,provider,slug,label,priority,created_at) VALUES('acc_default','node_local','claude','default','Compte principal',10,strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+"""
+SCHEMA_V7 = """  -- accès complet par machine : mode libre imposé, sans sandbox ni approbation, restrictions systemd levées
+ALTER TABLE nodes ADD COLUMN full_access INTEGER NOT NULL DEFAULT 0
+"""
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]
 
 
 def now_iso() -> str:

@@ -37,7 +37,7 @@ export function describeEvent(e: RoEvent): EventView {
     case 'run.awaiting_approval': return v('info', 'amber', 'Approbation requise', str(p, 'prompt_preview'));
     case 'run.approved': return v('info', 'ok', 'Exécution approuvée', '');
     case 'run.rejected': return v('info', 'warn', 'Exécution rejetée', '');
-    case 'run.started': return v('info', 'amber', 'Exécution démarrée', [str(p, 'provider'), str(p, 'model')].filter(Boolean).join(' · '));
+    case 'run.started': return v('info', 'amber', 'Exécution démarrée', [str(p, 'provider'), str(p, 'model'), str(p, 'node_name'), str(p, 'account_label')].filter(Boolean).join(' · '));
     case 'run.model': return v('info', 'neutral', 'Modèle utilisé', str(p, 'model'));
     case 'run.session': return v('info', 'neutral', 'Session ouverte', str(p, 'session_id'));
     case 'run.message': return v('info', 'neutral', 'Message', str(p, 'text'));
@@ -61,6 +61,8 @@ export function describeEvent(e: RoEvent): EventView {
       return v('error', 'err', `Exécution en échec${cls ? ` · ${ERROR_CLASS_LABEL[cls] ?? cls}` : ''}`, str(p, 'error_message'));
     }
     case 'run.cancelled': return v('info', 'warn', 'Exécution annulée', '');
+    case 'run.handoff': return v('warn', 'amber', 'Relais vers un autre compte', [str(p, 'from_account'), str(p, 'reason')].filter(Boolean).join(' · '));
+    case 'run.waiting': return v('info', 'warn', 'En attente', str(p, 'reason'));
     case 'schedule.created': return v('info', 'neutral', 'Planification créée', [name, str(p, 'cron')].filter(Boolean).join(' · '));
     case 'schedule.updated': return v('info', 'neutral', 'Planification modifiée', [name, str(p, 'cron')].filter(Boolean).join(' · '));
     case 'schedule.deleted': return v('info', 'neutral', 'Planification supprimée', [name, str(p, 'cron')].filter(Boolean).join(' · '));

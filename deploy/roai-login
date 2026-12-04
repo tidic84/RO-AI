@@ -1,8 +1,14 @@
 #!/bin/bash
 # Lance la connexion OFFICIELLE d'un client IA pour l'utilisateur agent (abonnement). RO·AI ne voit jamais les jetons.
+# Comptes Claude supplémentaires : `roai-login claude <compte>` (dossier ~agent/.roai-accounts/<compte>, CLAUDE_CONFIG_DIR).
 case "${1:-}" in
-  claude) exec runuser -l agent -c 'claude auth login' ;;
+  claude)
+    if [ -n "${2:-}" ]; then
+      [[ "$2" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || { echo "Compte invalide : $2" >&2; exit 2; }
+      exec runuser -l agent -c "mkdir -p ~/.roai-accounts/$2 && chmod 700 ~/.roai-accounts ~/.roai-accounts/$2 && CLAUDE_CONFIG_DIR=~/.roai-accounts/$2 claude auth login"
+    fi
+    exec runuser -l agent -c 'claude auth login' ;;
   codex)  exec runuser -l agent -c 'codex login --device-auth' ;;
-  status) runuser -l agent -c 'claude auth status --text; codex login status' 2>&1 | grep -v -E "^\s*$|community|Debian LXC|Hostname|IP Address|OS:" ;;
-  *) echo "Usage : roai-login claude | codex | status" >&2; exit 2 ;;
+  status) runuser -l agent -c 'claude auth status --text; for d in ~/.roai-accounts/*/; do [ -d "$d" ] && echo "--- compte $(basename $d)" && CLAUDE_CONFIG_DIR=$d claude auth status --text; done; codex login status' 2>&1 | grep -v -E "^\s*$|community|Debian LXC|Hostname|IP Address|OS:" ;;
+  *) echo "Usage : roai-login claude [compte] | codex | status" >&2; exit 2 ;;
 esac

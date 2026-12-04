@@ -80,11 +80,12 @@ export function useAgentChat(id: string, key: string | null, setKey: (k: string 
   const enabled = liveAgent?.enabled ?? agent?.enabled ?? true;
   const comp = composerState({ runs: thread, agentEnabled: enabled, paused, sending });
 
-  const send = async (text: string, target: SendTarget | null): Promise<boolean> => {
+  /** `accountId` : compte Claude choisi pour une réponse (sinon celui de la réponse précédente). */
+  const send = async (text: string, target: SendTarget | null, accountId?: string | null): Promise<boolean> => {
     if (!target || !canSubmitText(text)) return false;
     setSending(true); setSendErr(null);
     try {
-      const run = target.kind === 'new' ? await api.runAgent(id, cleanPrompt(text), 'chat') : await api.replyRun(target.runId, cleanPrompt(text));
+      const run = target.kind === 'new' ? await api.runAgent(id, cleanPrompt(text), 'chat') : await api.replyRun(target.runId, cleanPrompt(text), accountId);
       store.putRun(run);
       const cid = run.conversation_id ?? (target.kind === 'new' ? run.id : selectedId ?? run.id);
       setThread((t) => upsertRun(t, run).slice().reverse().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)));
@@ -97,7 +98,7 @@ export function useAgentChat(id: string, key: string | null, setKey: (k: string 
     } finally { setSending(false); }
   };
   /** Envoie le brouillon dans la conversation choisie (ou en commence une). */
-  const submit = (draft: string) => (comp.canSend && canSubmitText(draft) ? send(draft, sendTarget(thread)) : Promise.resolve(false));
+  const submit = (draft: string, accountId?: string | null) => (comp.canSend && canSubmitText(draft) ? send(draft, sendTarget(thread), accountId) : Promise.resolve(false));
   const newConversation = () => { setThread([]); setLive(null); setSendErr(null); setKey(null); };
 
   return {

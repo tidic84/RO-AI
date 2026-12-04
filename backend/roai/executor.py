@@ -65,11 +65,13 @@ class Executor:
             return cmd.argv, cmd.env
         argv = ["systemd-run", "--user", "--pipe", "--wait", "--collect", "--quiet", "--unit", unit,
                 "-p", f"MemoryMax={self.s.run_mem_max}", "-p", "MemorySwapMax=0", "-p", f"TasksMax={self.s.run_tasks_max}",
-                "-p", f"RuntimeMaxSec={timeout_s + 30}", "-p", "PrivateTmp=yes", "-p", "NoNewPrivileges=yes",
-                "--working-directory", str(cwd)]
-        hidden = [self.s.config_dir, self.s.db_path, Path(f"{self.s.db_path}-wal"), Path(f"{self.s.db_path}-shm"), self.s.data_dir.parent / "backups"]
-        paths = " ".join(f"-{p}" for p in [*map(str, hidden), *cmd.hide])  # « - » : chemin ignoré s'il n'existe pas
-        argv += ["-p", f"InaccessiblePaths={paths}"]
+                "-p", f"RuntimeMaxSec={timeout_s + 30}", "--working-directory", str(cwd)]
+        if not cmd.full_access:
+            # accès complet : le cgroup reste (plafonds, arrêt fiable de tout l'arbre) mais plus aucune restriction d'accès
+            argv += ["-p", "PrivateTmp=yes", "-p", "NoNewPrivileges=yes"]
+            hidden = [self.s.config_dir, self.s.db_path, Path(f"{self.s.db_path}-wal"), Path(f"{self.s.db_path}-shm"), self.s.data_dir.parent / "backups"]
+            paths = " ".join(f"-{p}" for p in [*map(str, hidden), *cmd.hide])  # « - » : chemin ignoré s'il n'existe pas
+            argv += ["-p", f"InaccessiblePaths={paths}"]
         for k, v in cmd.env.items():
             argv += ["-E", f"{k}={v}"]
         argv += ["--", *cmd.argv]

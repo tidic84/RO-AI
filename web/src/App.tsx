@@ -21,6 +21,8 @@ import ProvidersPage from './pages/Providers';
 import StatsPage from './pages/Stats';
 import SettingsPage from './pages/Settings';
 import ChatPage from './pages/Chat';
+import RoomsPage from './pages/Rooms';
+import FleetPage from './pages/Fleet';
 import NotFoundPage from './pages/NotFound';
 
 // Le Bureau virtuel est chargé à la demande (module indépendant).
@@ -78,6 +80,8 @@ export default function App() {
             <Route path="library/:runId" element={<LibraryPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="providers" element={<ProvidersPage />} />
+            <Route path="rooms" element={<RoomsPage />} />
+            <Route path="fleet" element={<FleetPage />} />
             <Route path="office/*" element={<OfficeView />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

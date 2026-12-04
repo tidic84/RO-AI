@@ -1,4 +1,4 @@
-import type { Agent, AgentInput, Conversation, DiscordSettings, DiscordUpdate, Control, Stats, OfficeSnapshot, Provider, ProviderId, RoEvent, Run, Schedule, ScheduleInput, SystemInfo, CodexModel, AgentProfile, AgentProfileInput, OfficeLayoutDoc, OfficeBoards, OfficeReport, DevSession, InboxSource, InboxSourceInput, Delivery, OfficeSociety, BackupReport, LibraryList, LibraryDoc } from './types';
+import type { Agent, AgentInput, Conversation, DiscordSettings, DiscordUpdate, Control, Stats, OfficeSnapshot, Provider, ProviderId, RoEvent, Run, Schedule, ScheduleInput, SystemInfo, CodexModel, AgentProfile, AgentProfileInput, OfficeLayoutDoc, OfficeBoards, OfficeReport, DevSession, InboxSource, InboxSourceInput, Delivery, OfficeSociety, BackupReport, LibraryList, LibraryDoc, Fleet, FleetNode, FleetAccount, AccountInput, Room, RoomColor, Project, ProjectInput } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -53,6 +53,27 @@ const q = (o: Record<string, string | number | undefined>) => {
 };
 
 export const api = {
+  // --- flotte : machines, comptes Claude, pièces et projets ---
+  fleet: () => request<Fleet>('GET', '/api/fleet'),
+  createNode: (name: string) => request<{ node: FleetNode; token: string }>('POST', '/api/nodes', { name }),
+  updateNode: (id: string, name: string, enabled: boolean, full_access?: boolean) => request<FleetNode>('PUT', `/api/nodes/${id}`, { name, enabled, full_access }),
+  rotateNodeToken: (id: string) => request<{ token: string }>('POST', `/api/nodes/${id}/token`),
+  deleteNode: (id: string) => request<void>('DELETE', `/api/nodes/${id}`),
+  createAccount: (a: AccountInput) => request<FleetAccount>('POST', '/api/accounts', a),
+  updateAccount: (id: string, a: { label: string; priority: number; max_parallel: number; enabled: boolean }) => request<FleetAccount>('PUT', `/api/accounts/${id}`, a),
+  deleteAccount: (id: string) => request<void>('DELETE', `/api/accounts/${id}`),
+  refreshAccount: (id: string) => request<FleetAccount>('POST', `/api/accounts/${id}/refresh`),
+  clearAccountLimit: (id: string) => request<FleetAccount>('POST', `/api/accounts/${id}/clear-limit`),
+  rooms: () => request<Room[]>('GET', '/api/rooms'),
+  createRoom: (name: string, color: RoomColor) => request<Room>('POST', '/api/rooms', { name, color }),
+  updateRoom: (id: string, name: string, color: RoomColor, position: number) => request<Room>('PUT', `/api/rooms/${id}`, { name, color, position }),
+  deleteRoom: (id: string) => request<void>('DELETE', `/api/rooms/${id}`),
+  createProject: (p: ProjectInput) => request<Project>('POST', '/api/projects', p),
+  updateProject: (id: string, p: ProjectInput) => request<Project>('PUT', `/api/projects/${id}`, p),
+  deleteProject: (id: string) => request<void>('DELETE', `/api/projects/${id}`),
+  projectRuns: (id: string) => request<Run[]>('GET', `/api/projects/${id}/runs`),
+  startProjectConversation: (id: string, prompt: string, agent_id?: string | null, account_id?: string | null) =>
+    request<Run>('POST', `/api/projects/${id}/conversations`, { prompt, agent_id: agent_id || null, account_id: account_id || null }),
   login: (username: string, password: string) => request<{ username: string }>('POST', '/auth/login', { username, password }),
   logout: () => request<void>('POST', '/auth/logout'),
   me: () => request<{ username: string }>('GET', '/auth/me'),
@@ -101,10 +122,10 @@ export const api = {
   runs: (f: { agent_id?: string; status?: string; limit?: number; before?: string; conversation_id?: string } = {}) => request<Run[]>('GET', `/api/runs${q(f)}`),
   run: (id: string) => request<Run>('GET', `/api/runs/${id}`),
   runEvents: (id: string, since = 0) => request<{ events: RoEvent[]; last_seq: number }>('GET', `/api/runs/${id}/events${q({ since })}`),
-  replyRun: (id: string, prompt: string) => request<Run>('POST', `/api/runs/${id}/reply`, { prompt }),
+  replyRun: (id: string, prompt: string, account_id?: string | null) => request<Run>('POST', `/api/runs/${id}/reply`, account_id ? { prompt, account_id } : { prompt }),
   conversation: (id: string) => request<Conversation>('GET', `/api/conversations/${id}`),
   cancelRun: (id: string) => request<Run>('POST', `/api/runs/${id}/cancel`),
-  approveRun: (id: string) => request<Run>('POST', `/api/runs/${id}/approve`),
+  approveRun: (id: string, account_id?: string | null) => request<Run>('POST', `/api/runs/${id}/approve`, account_id ? { account_id } : undefined),
   rejectRun: (id: string) => request<Run>('POST', `/api/runs/${id}/reject`),
   schedules: () => request<Schedule[]>('GET', '/api/schedules'),
   createSchedule: (s: ScheduleInput) => request<Schedule>('POST', '/api/schedules', s),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
 import secrets
 import time
 from pathlib import Path
@@ -177,6 +178,28 @@ def create_web_app(settings: Settings | None = None, allowed_hosts: set[str] | N
             inbox_throttle.fail(ip)
         return Response(r.content, status_code=r.status_code, media_type="application/json")
 
+    # --- machines distantes (roai-node) : clé de machine vérifiée par le noyau, pas de session ni de CSRF --------
+    node_throttle = Throttle(max_fail=10)
+
+    @app.post("/node/{path:path}")
+    async def node_relay(path: str, req: Request):
+        ip = client_ip(req)
+        if node_throttle.blocked(ip):
+            return JSONResponse({"detail": "trop de tentatives, réessayez plus tard"}, status_code=429)
+        if not re.fullmatch(r"(hello|poll|runs/run_[0-9a-f]{10}/(output|done))", path):
+            return JSONResponse({"detail": "chemin invalide"}, status_code=404)
+        content = await req.body()
+        if len(content) > 4_000_000:
+            return JSONResponse({"detail": "corps trop volumineux"}, status_code=413)
+        try:
+            r = await core.request("POST", f"/api/node-agent/{path}", content=content,
+                                   headers={"content-type": "application/json", "authorization": req.headers.get("authorization", "")})
+        except httpx.ConnectError:
+            return JSONResponse({"detail": "le noyau est injoignable"}, status_code=502)
+        if r.status_code == 401:
+            node_throttle.fail(ip)
+        return Response(r.content, status_code=r.status_code, media_type="application/json")
+
     # --- relais vers le noyau -------------------------------------------------
     @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
     async def proxy(path: str, req: Request):
@@ -187,7 +210,7 @@ def create_web_app(settings: Settings | None = None, allowed_hosts: set[str] | N
             return JSONResponse({"detail": "jeton CSRF invalide"}, status_code=403)
         if not path or ".." in path or "\x00" in path or "//" in path:
             return JSONResponse({"detail": "chemin invalide"}, status_code=400)
-        if "devwork" in path.lower():  # réception des hooks locaux : jamais depuis le réseau
+        if "devwork" in path.lower() or "node-agent" in path.lower():  # hooks locaux, protocole des machines : pas par la session
             return JSONResponse({"detail": "réservé au serveur"}, status_code=403)
         url = f"/api/{path}"
         if req.url.query:

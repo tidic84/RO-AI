@@ -5,7 +5,7 @@ import { useLiveStore } from '../store/LiveProvider';
 import { useToast } from '../store/toast';
 
 type Action = 'cancel' | 'approve' | 'reject';
-const CALLS: Record<Action, (id: string) => Promise<Run>> = { cancel: api.cancelRun, approve: api.approveRun, reject: api.rejectRun };
+const CALLS: Record<Action, (id: string) => Promise<Run>> = { cancel: api.cancelRun, approve: (id) => api.approveRun(id), reject: api.rejectRun };
 const OK: Record<Action, string> = { cancel: 'Exécution annulée.', approve: 'Exécution approuvée.', reject: 'Exécution rejetée.' };
 
 /** Actions sur une exécution, avec état « occupé » par identifiant et retour utilisateur réel (succès ou détail d'erreur). */

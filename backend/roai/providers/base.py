@@ -29,6 +29,9 @@ class RunContext:
     home: Path
     bin_path: str
     resume_session: str | None = None   # reprise d'une session du client officiel (conversation)
+    config_dir: str | None = None       # compte Claude choisi (CLAUDE_CONFIG_DIR) ; None = compte par défaut du HOME
+    remote: bool = False                # exécution sur une machine distante (roai-node) : rien n'est lu localement
+    sandbox: bool = True                # la machine d'exécution sait isoler Claude Code (Linux/macOS)
 
 
 @dataclass
@@ -38,6 +41,7 @@ class Command:
     stdin: str | None = None
     files: dict[Path, str] = field(default_factory=dict)  # fichiers à écrire avant l'exécution (ex. config MCP)
     hide: list[str] = field(default_factory=list)          # chemins rendus inaccessibles à cette exécution
+    full_access: bool = False                              # machine en accès complet : aucune restriction d'isolation
 
 
 @dataclass
@@ -66,6 +70,8 @@ def base_env(ctx: RunContext) -> dict[str, str]:
     path = ":".join([str(ctx.home / ".local/bin"), str(ctx.home / ".npm-global/bin"), "/opt/node/bin", "/usr/local/bin", "/usr/bin", "/bin"])
     env = {"HOME": str(ctx.home), "PATH": path, "LANG": "C.UTF-8", "USER": ctx.home.name, "LOGNAME": ctx.home.name,
            "TERM": "dumb", "NO_COLOR": "1", "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+    if ctx.config_dir:
+        env["CLAUDE_CONFIG_DIR"] = ctx.config_dir
     return {k: v for k, v in env.items() if k not in FORBIDDEN_ENV}
 
 

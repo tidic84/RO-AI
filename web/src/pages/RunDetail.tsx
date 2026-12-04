@@ -77,7 +77,7 @@ export default function RunDetailPage() {
           <div className="micro page__crumb"><Link to="/runs">Exécutions</Link> / <span className="mono" style={{ textTransform: 'none' }}>{run.id}</span></div>
           <h1 className="page__title">{run.agent_name}<RunStatusTag status={run.status} /></h1>
           <p className="page__sub">
-            <Link to={`/agents/${run.agent_id}`}>Voir l’agent</Link> · {PROVIDER_LABEL[run.provider]}{run.model && <> · <span className="mono">{run.model}</span></>} · {TRIGGER_LABEL[run.trigger] ?? run.trigger}
+            <Link to={`/agents/${run.agent_id}`}>Voir l’agent</Link> · {PROVIDER_LABEL[run.provider]}{run.model && <> · <span className="mono">{run.model}</span></>} · {TRIGGER_LABEL[run.trigger] ?? run.trigger}{run.node_name && <> · {run.node_name}</>}{run.account_label && <> · compte {run.account_label}</>}{run.handoff_from && <> · <Link to={`/runs/${run.handoff_from}`}>relais de l’exécution précédente</Link></>}
             {run.schedule_id && <> · <Link to="/schedules">planification</Link></>} · créée <Rel iso={run.created_at} />
           </p>
         </div>

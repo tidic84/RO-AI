@@ -16,6 +16,7 @@ mode = "ok"
 if "SLOW" in prompt: mode = "slow"
 if "FAIL_AUTH" in prompt: mode = "auth"
 if "FAIL_RATE" in prompt: mode = "rate"
+if "RATE_DEFAULT" in prompt and not os.environ.get("CLAUDE_CONFIG_DIR"): mode = "rate"   # seul le compte par défaut est limité
 def out(o): print(json.dumps(o), flush=True)
 out({"type": "system", "subtype": "init", "session_id": "sess-1234", "model": "fake", "tools": ["Read"]})
 if mode == "slow":
@@ -43,7 +44,10 @@ if "vie intérieure d'une petite société" in prompt or "Suite de la journée s
     out({"type": "result", "subtype": "success", "is_error": False, "duration_ms": 9, "num_turns": 1, "result": json.dumps(soc, ensure_ascii=False),
          "session_id": "sess-1234", "total_cost_usd": 0.001, "usage": {"input_tokens": 900, "output_tokens": 300}}); sys.exit(0)
 out({"type": "assistant", "message": {"content": [{"type": "text", "text": "Terminé : " + prompt.strip()[:40]}]}})
-out({"type": "result", "subtype": "success", "is_error": False, "duration_ms": 12, "num_turns": 2, "result": "Terminé : " + prompt.strip()[:40],
+cfgdir = os.environ.get("CLAUDE_CONFIG_DIR")
+suffix = f" [compte={os.path.basename(cfgdir.rstrip('/'))}]" if cfgdir else ""
+resumed = (" [reprise=" + a[a.index("--resume") + 1] + "]") if "--resume" in a and cfgdir else ""
+out({"type": "result", "subtype": "success", "is_error": False, "duration_ms": 12, "num_turns": 2, "result": "Terminé : " + prompt.strip()[:40] + suffix + resumed,
      "session_id": "sess-1234", "total_cost_usd": 0.0123, "usage": {"input_tokens": 100, "output_tokens": 20},
      "permission_denials": [{"tool_name": "Bash", "tool_input": {"command": "rm -rf /"}, "tool_use_id": "tu_9"}]})
 '''

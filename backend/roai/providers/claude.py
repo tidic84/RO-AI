@@ -93,16 +93,20 @@ class ClaudeAdapter(Adapter):
                     # de Claude Code (bien moins de jetons à chaque tour) ; sandbox et permissions inchangés. Le fichier
                     # mémoire éventuel (dossier de l'agent) est joint aux consignes : pas d'aller-retour d'outil pour le lire.
                     system = (ctx.agent.get("mission") or "").strip() or "Tu es un assistant. Réponds en français."
-                    mem = memory_text(ctx.cwd, cfg.get("memory_file"))
+                    mem = None if ctx.remote else memory_text(ctx.cwd, cfg.get("memory_file"))
                     if mem is not None:
                         system += (f"\n\n## Contenu actuel de {cfg['memory_file']} (fourni au lancement)\n\n{mem}\n\n"
                                    f"Pour mettre ce fichier à jour, termine ta réponse par un bloc :\n{MEMORY_OPEN}\n(contenu COMPLET mis à jour)\n{MEMORY_CLOSE}\n"
                                    "RO·AI l'enregistre et le retire de ta réponse. N'utilise pas d'outil pour ce fichier.")
                     lean_tools = cfg.get("allowed_tools") if isinstance(cfg.get("allowed_tools"), list) else tools
                     argv += ["--tools", ",".join(lean_tools), "--disable-slash-commands", "--system-prompt", system]
-            sandbox = {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False}
-            if domains:
-                sandbox["network"] = {"allowedDomains": domains, "strictAllowlist": True}
+            if ctx.sandbox:
+                sandbox = {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False}
+                if domains:
+                    sandbox["network"] = {"allowedDomains": domains, "strictAllowlist": True}
+            else:
+                # machine sans sandbox Claude Code (Windows) : seules la liste d'outils et le mode de permission protègent
+                sandbox = {"enabled": False}
             settings = {"sandbox": sandbox}
         argv += ["--settings", json.dumps(settings)]
         if ctx.agent.get("model"):

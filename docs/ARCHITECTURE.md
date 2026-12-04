@@ -24,6 +24,8 @@ navigateur ──HTTPS (Caddy, TLS interne, LAN d'administration)──► ro-ai
 | `backend/roai/worker.py` | file, concurrence (globale et par fournisseur), annulation, approbation, reprise |
 | `backend/roai/providers/` | adaptateurs Claude et Codex, sonde d'état |
 | `backend/roai/executor.py` | exécution isolée (`systemd-run --user`) |
+| `backend/roai/fleet.py`, `fleet_api.py` | machines, comptes Claude, choix du compte, relais, pièces/projets, file des PC reliés ([FLEET.md](FLEET.md)) |
+| `node/roai_node.py` | client des PC reliés (bibliothèque standard Python) |
 | `backend/roai/scheduler.py` | cron à 5 champs avec fuseau, un seul rattrapage |
 | `backend/roai/web.py` | authentification, CSRF, relais, statique, en-têtes de sécurité |
 | `web/` | Control Center + Virtual Office (React, TypeScript, Vite) |

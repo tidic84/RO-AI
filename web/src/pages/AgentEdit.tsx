@@ -22,6 +22,7 @@ import { formatSeconds, formatDuration } from '../lib/format';
 import { ToolsEditor } from './agent/ToolsEditor';
 import { McpEditor } from './agent/McpEditor';
 import { DomainsEditor } from './agent/DomainsEditor';
+import { AccountsEditor } from './agent/AccountsEditor';
 import { WebhookField } from './agent/WebhookField';
 import { UnrestrictedDialog } from './agent/UnrestrictedDialog';
 import { SpritePicker } from './agent/SpritePicker';
@@ -283,6 +284,13 @@ function AgentEditor({ agent, onSaved }: { agent: Agent | null; onSaved: (a: Age
               <div className="field span-2"><span className="field__label">État</span><Switch checked={form.enabled} onChange={(v) => set('enabled', v)}>Agent actif</Switch><div className="field__hint">Un agent désactivé ne peut être ni lancé ni planifié.</div></div>
             </div>
           </Panel>
+
+          {form.provider === 'claude' && (
+            <Panel title="Comptes Claude" id="f-accounts">
+              <AccountsEditor allowed={form.allowed_accounts} preferred={form.account_id}
+                onAllowed={(v) => set('allowed_accounts', v)} onPreferred={(v) => set('account_id', v)} />
+            </Panel>
+          )}
 
           <Panel title="Serveurs MCP" id="f-mcp" meta={<span className="num">{form.mcp.length}</span>}>
             <McpEditor rows={form.mcp} onChange={(r) => set('mcp', r)} errors={errors} />
