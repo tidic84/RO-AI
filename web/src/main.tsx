@@ -11,6 +11,10 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { FAVICON_SVG } from './components/ui/Logo';
+import { reloadOnceForStaleChunk } from './lib/staleChunk';
+
+// morceau JS d'une version précédente introuvable (déploiement pendant que l'onglet était ouvert)
+window.addEventListener('vite:preloadError', (e) => { if (reloadOnceForStaleChunk()) e.preventDefault(); });
 
 const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]') ?? document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' }));
 link.type = 'image/svg+xml';
