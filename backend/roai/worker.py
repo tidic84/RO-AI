@@ -152,6 +152,8 @@ class Worker:
         if self.is_paused():
             raise PausedError(PAUSED_MESSAGE)
         a = agent_dict(agent) if not isinstance(agent, dict) else agent
+        if node_id is None and project_id is None:
+            node_id, project_id = self.home_target(a)
         node_id = node_id or LOCAL_NODE
         if account_pref is None:
             account_pref = (a["config"] or {}).get("account_id")
@@ -172,6 +174,28 @@ class Worker:
         else:
             self._wake.set()
         return dict(self.db.one("SELECT * FROM runs WHERE id=?", (rid,)))
+
+    def home_target(self, a: dict) -> tuple[str | None, str | None]:
+        """Machine et projet d'un agent lancé sans projet (page Chat, fiche agent, planning, Discord…).
+        1. il est l'agent par défaut d'un projet sur une autre machine : ce projet ;
+        2. sinon, ses comptes (autorisés + préféré) sont tous sur une même autre machine : le projet de cette
+           machine où il est agent par défaut, ou son seul projet. Sinon : le serveur, comme avant."""
+        own = self.db.one("SELECT id, node_id FROM projects WHERE agent_id=? AND node_id<>? ORDER BY created_at", (a["id"], LOCAL_NODE))
+        if own:
+            return own["node_id"], own["id"]
+        cfg = a.get("config") or {}
+        ids = set(allowed_accounts(a) or [])
+        if isinstance(cfg.get("account_id"), str):
+            ids.add(cfg["account_id"])
+        if not ids:
+            return None, None
+        marks = ",".join("?" * len(ids))
+        nodes = {r["node_id"] for r in self.db.all(f"SELECT node_id FROM accounts WHERE id IN ({marks})", tuple(ids))}
+        if len(nodes) != 1 or LOCAL_NODE in nodes:
+            return None, None
+        nid = nodes.pop()
+        projs = self.db.all("SELECT id FROM projects WHERE node_id=? ORDER BY created_at", (nid,))
+        return (nid, projs[0]["id"]) if len(projs) == 1 else (None, None)
 
     def approve(self, run_id: str, account_id: str | None = None) -> bool:
         if self.is_paused():

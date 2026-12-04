@@ -298,3 +298,27 @@ def test_allowed_accounts_per_agent(client):
     d = _agent(client, allowed_accounts=[])
     r = wait_run(client, client.post(f"/api/agents/{d['id']}/run", json={"prompt": "x"}).json()["id"])
     assert r["status"] == "failed" and "autorisé" in r["error_message"]
+
+
+def test_agent_goes_to_its_machine(client):
+    """Un agent dont les comptes sont sur une autre machine y part même lancé hors projet."""
+    node = client.post("/api/nodes", json={"name": "Portable"}).json()["node"]
+    acc = next(x for x in client.get(f"/api/accounts?node_id={node['id']}").json())
+    room = client.post("/api/rooms", json={"name": "Jeux"}).json()
+    proj = client.post("/api/projects", json={"room_id": room["id"], "name": "Jeu", "node_id": node["id"], "path": "/home/moi/jeu"}).json()
+    a = _agent(client, allowed_accounts=[acc["id"]], account_id=acc["id"])
+    for r in (client.post(f"/api/agents/{a['id']}/run", json={"prompt": "go"}).json(),
+              client.post("/api/runs", json={"agent_id": a["id"], "prompt": "go"}).json()):
+        row = client.get(f"/api/runs/{r['id']}").json()
+        assert row["node_id"] == node["id"] and row["project_id"] == proj["id"]
+        client.post(f"/api/runs/{r['id']}/cancel")
+    # agent par défaut d'un projet distant, sans liste de comptes : son projet
+    b = _agent(client)
+    client.put(f"/api/projects/{proj['id']}", json={"room_id": room["id"], "name": "Jeu", "node_id": node["id"], "path": "/home/moi/jeu", "agent_id": b["id"]})
+    r = client.post(f"/api/agents/{b['id']}/run", json={"prompt": "go"}).json()
+    assert client.get(f"/api/runs/{r['id']}").json()["node_id"] == node["id"]
+    client.post(f"/api/runs/{r['id']}/cancel")
+    # agent sans attache : reste sur le serveur
+    c = _agent(client)
+    r = client.post(f"/api/agents/{c['id']}/run", json={"prompt": "go"}).json()
+    assert client.get(f"/api/runs/{r['id']}").json()["node_id"] == "node_local"

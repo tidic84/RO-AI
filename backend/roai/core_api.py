@@ -362,12 +362,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         prompt = (body.prompt if body and body.prompt else None) or ag["default_prompt"]
         if not prompt:
             raise HTTPException(422, "aucun prompt fourni et l'agent n'a pas de prompt par défaut")
+        node_id, project_id = worker.home_target(agent_dict(ag))   # agent rattaché à une autre machine : il y part
         pref = None
         if body and body.account_id:
-            _check_account(ag, body.account_id, "node_local")
+            _check_account(ag, body.account_id, node_id)
             pref = body.account_id
         return run_out(worker.create_run(ag, prompt, "manual", notify_target="chat" if body and body.via == "chat" else None,
-                                         account_pref=pref), ag["name"])
+                                         node_id=node_id or "node_local", project_id=project_id, account_pref=pref), ag["name"])
 
     # --- exécutions -----------------------------------------------------------
     @app.get("/api/runs")
